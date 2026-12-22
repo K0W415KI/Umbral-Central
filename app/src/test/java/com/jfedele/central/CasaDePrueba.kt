@@ -131,6 +131,7 @@ class CasaDePrueba(
         publico = { p -> (if (p.metodo == "GET") archivoPanel(p.ruta) else null) ?: api.publico(p.desde(ip)) },
         reloj = { relojServidor.ahora },
         hostPermitido = hostPermitido,
+        sinReconocer = { api.sinReconocer() },
     ).also { it.iniciar() }
 
     private fun archivoPanel(ruta: String): Respuesta? {

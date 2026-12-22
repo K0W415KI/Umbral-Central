@@ -104,6 +104,11 @@ class Servidor(
     private val permitida: (InetAddress) -> Boolean = Red::permitida,
     /** Host al que se le habló: sólo direcciones propias o nombres de Tailscale (frena el DNS rebinding). */
     private val hostPermitido: (String) -> Boolean = Red::hostPermitido,
+    /**
+     * Qué contestar cuando no se reconoce la credencial por un problema de la Central y no del que pide (hoy: el grupo
+     * guardado no se puede leer), o null si es una clave desconocida de verdad (401). No cuenta como intento fallido.
+     */
+    private val sinReconocer: () -> Respuesta? = { null },
 ) {
     private var socket: ServerSocket? = null
     private var scope: CoroutineScope? = null
@@ -167,8 +172,12 @@ class Servidor(
         }
         val rol = credencial?.takeIf { it.isNotEmpty() }?.let(autenticar)
         val r = if (rol == null) {
-            anotarFallo(ip)
-            Respuesta.error(401, "clave")
+            // Con el grupo ilegible no se reconoce a nadie: no es culpa del celular, así que se le dice el motivo (503)
+            // en vez de «clave» (Umbral lo mostraba como «la Central ya no reconoce este celular») y no se lo bloquea.
+            sinReconocer() ?: run {
+                anotarFallo(ip)
+                Respuesta.error(401, "clave")
+            }
         } else {
             val p = Peticion(metodo, ruta, ip, rol, cuerpo, credencial, headers)
             runCatching { atender(p) }.getOrElse { Respuesta.error(500, "error_interno") }.also { alAcceder(p) }

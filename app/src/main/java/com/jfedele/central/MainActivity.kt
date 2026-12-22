@@ -70,7 +70,8 @@ fun CentralApp(almacen: Almacen) {
     var sinUso by remember { mutableStateOf(grupo.administradoresSinUso()) }
     var eligiendo by remember { mutableStateOf(false) }
     var errorAdministra by remember { mutableStateOf<String?>(null) }
-    fun releerGrupo() { fichas = grupo.fichas(); sinUso = grupo.administradoresSinUso() }
+    var ilegible by remember { mutableStateOf(!grupo.legible()) }
+    fun releerGrupo() { fichas = grupo.fichas(); sinUso = grupo.administradoresSinUso(); ilegible = !grupo.legible() }
 
     // Lo que se cambia desde el panel web aparece acá sin reabrir la app.
     val cambios by Almacen.cambios.collectAsStateWithLifecycle()
@@ -137,6 +138,7 @@ fun CentralApp(almacen: Almacen) {
         onEscanear = ::escanear,
         onAdministrar = { mostrarPanel = true },
         avisoAdministracion = avisoAdministradores(sinUso),
+        avisoGrupoIlegible = ilegible,
         hayPersonas = fichas.isNotEmpty(),
         onElegirAdministra = { releerGrupo(); errorAdministra = null; eligiendo = true },
     )
@@ -203,6 +205,7 @@ fun CentralPantalla(
     onAdministrar: () -> Unit = {},
     /** Administradores sin dispositivos o sin uso (ver [avisoAdministradores]), o null. */
     avisoAdministracion: String? = null,
+    avisoGrupoIlegible: Boolean = false,
     /** Si hay personas en la casa (si no, no hay a quién elegir). */
     hayPersonas: Boolean = false,
     onElegirAdministra: () -> Unit = {},
@@ -223,6 +226,14 @@ fun CentralPantalla(
                     "Android puede cortar la Central para ahorrar batería. Permitile funcionar sin restricciones.",
                     "Permitir",
                     onAccion = onPermitirBateria,
+                )
+            }
+            if (avisoGrupoIlegible) item {
+                Aviso(
+                    Icons.Rounded.AdminPanelSettings,
+                    "La Central no pudo leer las personas de la casa: no entra nadie hasta resolverlo. Los datos no se borraron: se guardó una copia.",
+                    null,
+                    onAccion = {},
                 )
             }
             avisoAdministracion?.let { texto ->

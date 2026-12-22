@@ -361,6 +361,9 @@ class Api(
         else -> p.persona?.let { "Desde Umbral, por ${it.nombre}." } ?: ""
     }
 
+    /** Para una credencial que no se reconoció: 503 `grupo_ilegible` si el motivo es que el grupo no se puede leer; si no, null. */
+    fun sinReconocer(): Respuesta? = if (datos.grupo.legible()) null else grupoIlegible()
+
     private fun grupoIlegible() = Respuesta(503, JSONObject().put("error", Grupo.GRUPO_ILEGIBLE).put("detalle", Grupo.DETALLE_GRUPO_ILEGIBLE))
 
     private fun sinPermiso() = Respuesta(403, JSONObject().put("error", "sin_permiso").put("detalle", "no tenés permiso para esto"))
@@ -463,6 +466,9 @@ class Api(
      * bloqueo del servidor. Null si la ruta no es de estas.
      */
     fun publico(p: Peticion): Respuesta? {
+        // Con el grupo ilegible no entra nadie, y se dice por qué: sin esto, entrar con el usuario contestaba
+        // «usuario o contraseña incorrectos» y una invitación, «código inválido».
+        if (p.metodo == "POST" && p.ruta.trimEnd('/') in RUTAS_DE_ENTRADA && !datos.grupo.legible()) return grupoIlegible()
         when (p.ruta.trimEnd('/')) {
             "/api/v1/vincular" -> return vincular(p)
             "/api/v1/unirse" -> return deApp(p) { o, app ->
@@ -666,5 +672,8 @@ class Api(
         private val IP = Regex("^[A-Za-z0-9.-]{1,253}$")
         /** Apps que se pueden vincular solas. */
         val APPS = setOf("wol", "camaras")
+
+        /** Rutas sin credencial por las que un celular entra a la casa. */
+        val RUTAS_DE_ENTRADA = setOf("/api/v1/unirse", "/api/v1/entrar", "/api/v1/recuperar")
     }
 }

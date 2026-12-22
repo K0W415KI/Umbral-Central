@@ -123,6 +123,7 @@ class CentralService : Service() {
             cred::api,
             api::atender, ::anotarAcceso,
             { p -> (if (p.metodo == "GET") archivoPanel(p.ruta) else null) ?: api.publico(p) },
+            sinReconocer = api::sinReconocer,
         )
         // Pasarela de video de las cámaras (puerto de la API + 1). Si no abre, la Central sigue sin video de cámaras.
         val p = Pasarela(almacen.puerto + 1, cred::pasarela, { almacenCamaras.camaras }, { ip, rol, c ->
