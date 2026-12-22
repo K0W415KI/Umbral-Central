@@ -1,0 +1,4 @@
+Central [247,924][943,998]
+For your security, your phone currently isn’t allowed to install unknown apps from this source. You can change this in Settings. [71,1027][1009,1242]
+Cancel [583,1253][767,1402]
+Settings [767,1253][976,1402]

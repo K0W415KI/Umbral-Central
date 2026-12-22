@@ -53,6 +53,72 @@ object Actualizador {
     fun desdeWeb(location: String?): Publicada? = versionDeRedireccion(location)?.let { v ->
         Publicada(v, "https://github.com/$REPO/releases/download/v$v/${nombreApk(v)}", 0L)
     }
+    /**
+     * La pantalla de confirmación que Android pidió para la instalación en curso. Android no deja abrirla desde
+     * segundo plano (la Central casi siempre lo está): se guarda para abrirla desde el aviso o desde la pantalla de
+     * la Central. Se pierde si el proceso muere; en ese caso [confirmar] vuelve a empezar la instalación.
+     */
+    @Volatile var confirmacionPendiente: Intent? = null
+
+    const val AVISO_CONFIRMAR = 4783
+    private const val CANAL_ACTUALIZACION = "actualizacion"
+    const val EXTRA_CONFIRMAR = "confirmarActualizacion"
+    /** Android cancela la instalación también cuando se va a Ajustes a permitirle a la Central instalar apps. */
+    const val ESTADO_CANCELADA = "No se instaló: se canceló la confirmación en la pantalla de la Central. Si recién le diste permiso para instalar, tocá «Instalar» otra vez"
+    const val ESTADO_ESPERA = "Falta confirmar la instalación en la pantalla de la Central: tocá el aviso o abrí la app de la Central y tocá «Instalar»"
+
+    /** Android pidió confirmación: se anota, se intenta abrirla (sólo anda con la Central en pantalla) y se avisa. */
+    fun esperarConfirmacion(ctx: Context, confirmar: Intent?) {
+        val a = Almacen(ctx)
+        confirmacionPendiente = confirmar
+        a.actEstado = ESTADO_ESPERA
+        a.actEsperaConfirmacion = a.actPendiente ?: a.actDisponible ?: "nueva"
+        confirmar?.let { runCatching { ctx.startActivity(Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        avisarConfirmacion(ctx, a.actEsperaConfirmacion.orEmpty(), confirmar)
+    }
+
+    /** Ya no hay nada que confirmar (se instaló, falló o se empezó de nuevo). */
+    fun olvidarConfirmacion(ctx: Context) {
+        confirmacionPendiente = null
+        val a = Almacen(ctx)
+        if (a.actEsperaConfirmacion != null) a.actEsperaConfirmacion = null
+        ctx.getSystemService(android.app.NotificationManager::class.java)?.cancel(AVISO_CONFIRMAR)
+    }
+
+    /**
+     * Desde la pantalla de la Central (en primer plano, así que Android lo permite): abre la confirmación guardada o,
+     * si se perdió, vuelve a bajar e instalar; esta vez la confirmación se abre sola porque la app está a la vista.
+     */
+    fun confirmar(actividad: Context) {
+        val pendiente = confirmacionPendiente
+        if (pendiente != null && runCatching { actividad.startActivity(Intent(pendiente).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+        Almacen(actividad).actPendiente = null
+        actualizar(actividad)
+    }
+
+    private fun avisarConfirmacion(ctx: Context, version: String, confirmar: Intent?) {
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(
+            android.app.NotificationChannel(CANAL_ACTUALIZACION, "Actualización de la Central", android.app.NotificationManager.IMPORTANCE_HIGH)
+                .apply { description = "Cuando una actualización necesita que la confirmes en este celular" }
+        )
+        // Tocar el aviso abre directamente la confirmación de Android (un toque en un aviso sí puede abrir pantallas).
+        // Si Android no dio esa pantalla, abre la Central, que muestra «Instalar».
+        val destino = confirmar?.let { Intent(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            ?: Intent(ctx, MainActivity::class.java).putExtra(EXTRA_CONFIRMAR, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val abrir = PendingIntent.getActivity(ctx, AVISO_CONFIRMAR, destino, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = androidx.core.app.NotificationCompat.Builder(ctx, CANAL_ACTUALIZACION)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("Falta confirmar la actualización de la Central")
+            .setContentText("Tocá acá para instalar la versión $version.")
+            .setContentIntent(abrir).setAutoCancel(true)
+            // Grupo propio: si no, Android lo junta con el aviso fijo «Central activa» y un toque abre el otro.
+            .setGroup(CANAL_ACTUALIZACION)
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+            .build()
+        runCatching { nm.notify(AVISO_CONFIRMAR, n) }
+    }
+
     private val enCurso = Mutex()
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -129,6 +195,7 @@ object Actualizador {
                     a.actEstado = "Al día (${versionActual(app)})"
                     return@launch
                 }
+                olvidarConfirmacion(app)
                 a.actEstado = "Descargando ${p.version}…"
                 val apk = descargar(app, p)
                 verificarFirma(app, apk)
@@ -177,6 +244,9 @@ object Actualizador {
 
     private fun instalar(ctx: Context, apk: File) {
         val pi = ctx.packageManager.packageInstaller
+        // Una instalación anterior que quedó sin terminar (por ejemplo, esperando una confirmación que nadie vio) hace
+        // que Android pida confirmar la siguiente: se descartan antes de empezar.
+        runCatching { pi.mySessions.forEach { s -> runCatching { pi.abandonSession(s.sessionId) } } }
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(ctx.packageName)
             if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -235,15 +305,22 @@ class ResultadoInstalacion : BroadcastReceiver() {
         val a = Almacen(ctx)
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                a.actEstado = "Esperando que alguien confirme la instalación en la pantalla de la Central"
                 @Suppress("DEPRECATION")
                 val confirmar = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
                 else intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                confirmar?.let { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                // Android no deja abrir esa pantalla desde segundo plano: además de intentarlo, queda un aviso para
+                // tocar y un botón en la pantalla de la Central (antes quedaba «esperando» sin nada que tocar).
+                Actualizador.esperarConfirmacion(ctx, confirmar)
             }
-            PackageInstaller.STATUS_SUCCESS -> a.actEstado = "Actualizada a ${Actualizador.versionActual(ctx)}"
+            PackageInstaller.STATUS_SUCCESS -> {
+                Actualizador.olvidarConfirmacion(ctx)
+                a.actEstado = "Actualizada a ${Actualizador.versionActual(ctx)}"
+            }
             else -> {
-                a.actEstado = "No se pudo instalar: " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "error desconocido")
+                Actualizador.olvidarConfirmacion(ctx)
+                val cancelada = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, 0) == PackageInstaller.STATUS_FAILURE_ABORTED
+                a.actEstado = if (cancelada) Actualizador.ESTADO_CANCELADA
+                else "No se pudo instalar: " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "error desconocido")
                 a.actPendiente = null
             }
         }

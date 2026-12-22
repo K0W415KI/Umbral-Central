@@ -25,6 +25,7 @@ class Arranque : BroadcastReceiver() {
             a.actEstado = if (propia) "Actualizada sola a $version el $fecha" else "Instalada a mano (por cable) la $version el $fecha"
             a.actPendiente = null
             a.actDisponible = null
+            Actualizador.olvidarConfirmacion(context)
         }
         if (a.activa) CentralService.iniciar(context)
     }
