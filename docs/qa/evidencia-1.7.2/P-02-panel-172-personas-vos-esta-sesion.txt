@@ -1,0 +1,29 @@
+Panel de la Central 1.7.2 (http://127.0.0.1:47812), después de cerrar sesión y volver a entrar con la cuenta de la 1.6 (juan) › Personas
+
+Google Android SDK built for x86_64
+Administra · Vos (esta sesión)
+Usuario: juan
+Ve y usa todo (administra).
+  Google Android SDK built for x86_64
+  Vinculado 22/12/26, 09:40 · último uso 22/12/26, 09:42
+Es la única persona que administra: para quitarle el rol o sacarla, nombrá a otra antes.
+[Quitar administrador] [Sacar de la casa]  (deshabilitados)
+
+Google Android SDK built for x86_64
+Miembro
+Sin usuario todavía
+Todos los equipos · todas las cámaras · ve el Monitor · ve quién está en casa.
+  Google Android SDK built for x86_64
+  Vinculado 22/12/26, 09:42 · último uso 22/12/26, 10:02
+[Nombrar administrador] [Sacar de la casa]
+
+TCL T610K
+Miembro
+Sin usuario todavía
+  TCL T610K
+  Vinculado 22/12/26, 09:42 · último uso 22/12/26, 09:42
+[Nombrar administrador] [Sacar de la casa]
+
+Tu cuenta: Google Android SDK built for x86_64 (juan) · sesión en esta pestaña.
+
+Con la sesión abierta desde antes de actualizar (sin volver a entrar), el registro viejo figuraba «Sin usuario todavía», sin «Vos (esta sesión)», y Tu cuenta decía «juan · sesión en esta pestaña».

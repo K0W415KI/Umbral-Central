@@ -1,0 +1,5 @@
+¿Sacar TCL T610K de TCL T610K? [166,675][914,851]
+Usado hace 14 min [166,895][473,939]
+Es el único dispositivo de TCL T610K y no tiene usuario: al sacarlo, TCL T610K sale de la casa. [199,994][881,1159]
+Sacarlo y que TCL T610K salga [336,1297][881,1352]
+Cancelar [715,1462][881,1517]
