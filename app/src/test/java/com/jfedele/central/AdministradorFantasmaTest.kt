@@ -268,4 +268,59 @@ class AdministradorFantasmaTest {
         // Con la clave completa, sí.
         assertEquals(200, comoCelular(primera.clave, "/api/v1/grupo/${mama.persona.id}", "PUT", """{"admin":true}""").codigo)
     }
+
+    // ---------------------------------------------------------------- hallazgos del QA en emulador (22/12/2026)
+
+    private fun panel(nombre: String): String =
+        (listOf("src/main/assets/panel", "app/src/main/assets/panel").map { java.io.File(it, nombre) }.firstOrNull { it.exists() }
+            ?: error("no encuentro $nombre del panel")).readText()
+
+    /**
+     * QA-1. Camino del panel con la casa migrada de verdad: la cuenta de la 1.6 la hereda el registro viejo, y al
+     * sacarlo no queda ningún usuario (`hayUsuario: false`). En ese estado el panel oculta el formulario de entrada, y
+     * el motivo («Saliste de la casa…») estaba adentro: no se veía. Tiene que estar fuera del formulario.
+     */
+    /** Lo que pregunta el panel antes de mostrar el formulario de entrada (`GET /api/v1/sesion`, sin credencial). */
+    private fun hayUsuario(): Boolean =
+        api.publico(Peticion("GET", "/api/v1/sesion", InetAddress.getByName("192.168.0.20"), Rol.PANEL, "", null))!!.cuerpo.getBoolean("hayUsuario")
+
+    @Test fun alSacarAlRegistroViejoNoQuedaUsuarioYElMotivoDeSalidaSeVeIgual() {
+        casaDeLa16()
+        grupo.adoptarCuentaPanel("juan", Contrasenas.hash("clave-del-panel-1", 1_000))
+        val token = cuenta.entrarComo("viejo", false).token
+        assertTrue(hayUsuario())
+        assertEquals(200, pedir("/api/v1/grupo/nuevo", "PUT", cuerpo = """{"admin":true}""", clave = token).codigo)
+        assertEquals(200, pedir("/api/v1/grupo/viejo", "DELETE", clave = token).codigo)
+        // Nadie con usuario: el panel muestra «Todavía no hay usuario» y oculta el formulario.
+        assertFalse(hayUsuario())
+        assertTrue(grupo.persona("nuevo")!!.admin)
+
+        val html = panel("index.html")
+        val motivo = html.indexOf("id=\"motivo-salida\"")
+        val formulario = html.indexOf("<form id=\"form-entrar\"")
+        assertTrue("el motivo de salida no está en el panel", motivo > 0)
+        assertTrue("el motivo de salida tiene que ir antes (fuera) del formulario de entrada", motivo < formulario)
+        val salir = panel("panel.js").substringAfter("async function salir(motivo)").substringBefore("async function pantallaEntrar")
+        assertTrue(salir.contains("""$("motivo-salida")"""))
+        // Y dice cómo seguir: crear el usuario en Umbral.
+        assertTrue(html.substringAfter("id=\"sin-usuario\"").substringBefore("</p>").contains("Crear usuario"))
+    }
+
+    /**
+     * QA-2. La pantalla de la Central releía el grupo sólo al volver a primer plano: con la pantalla abierta, el aviso de
+     * administradores sin uso y «Elegir quién administra» quedaban viejos. Cada vez que se guarda el grupo sube
+     * [Almacen.cambios], que es lo que la pantalla observa.
+     */
+    @Test fun guardarElGrupoAvisaALaPantallaDeLaCentral() {
+        val almacen = Almacen(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val antes = Almacen.cambios.value
+        val g = Grupo(almacen, { ahora }, iteraciones = 1_000)
+        val alta = g.vincular("moto edge", "wol", "juan", "una-clave-larga").getOrThrow()
+        assertTrue(Almacen.cambios.value > antes)
+        // Usar el celular más de un minuto después anota el último uso: también avisa.
+        val despues = Almacen.cambios.value
+        ahora += 5 * 60_000
+        assertNotNull(g.validar(alta.clave))
+        assertTrue(Almacen.cambios.value > despues)
+    }
 }

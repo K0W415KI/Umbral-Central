@@ -17,7 +17,9 @@
     </div>
     <h1>Central</h1>
     <p class="suave">Panel de administración. Entrá con tu usuario de Umbral: el panel es para quienes administran la casa.</p>
-    <p id="sin-usuario" class="aviso" hidden>Todavía no hay usuario. En la Central tocá <b>Administrar desde otro equipo</b> y escaneá el código: ahí lo creás.</p>
+    <!-- Por qué se cerró el panel. Va fuera del formulario: si no queda ningún usuario, el formulario se oculta. -->
+    <p id="motivo-salida" class="aviso" role="status" hidden></p>
+    <p id="sin-usuario" class="aviso" hidden>Todavía no hay usuario. Quien administra lo crea en Umbral (<b>Casa › Crear usuario</b>) y entra acá con ese. O, en la Central, tocá <b>Administrar desde otro equipo</b> y escaneá el código: ahí lo creás.</p>
     <form id="form-entrar" class="tarjeta">
       <label for="usuario">Usuario</label>
       <input id="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required>

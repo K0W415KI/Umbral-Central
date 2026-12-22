@@ -77,6 +77,9 @@ fun CentralApp(almacen: Almacen) {
     LaunchedEffect(cambios) {
         equipos = almacen.equipos
         claveAdmin = almacen.claveAdmin
+        // El grupo también: un rol cambiado desde el panel o un administrador que volvió a usar su celular
+        // actualizan «Elegir quién administra» y el aviso de administradores sin uso sin salir de la pantalla.
+        releerGrupo()
     }
 
     fun guardar(lista: List<Equipo>) { equipos = lista; almacen.equipos = lista }

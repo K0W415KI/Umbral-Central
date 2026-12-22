@@ -72,7 +72,9 @@ async function salir(motivo) {
   if (t && !motivo) pedir("DELETE", "/api/v1/admin/sesion", undefined, true).catch(() => {});
   olvidar();
   await pantallaEntrar();
-  const e = $("error-entrar");
+  // El motivo va fuera del formulario: al sacar a la única persona con usuario, el formulario queda oculto.
+  $("error-entrar").hidden = true;
+  const e = $("motivo-salida");
   e.hidden = !motivo;
   e.textContent = motivo || "";
 }
@@ -700,6 +702,7 @@ async function entrarConContrasena(ev) {
     await iniciarSesion($("usuario").value.trim(), $("contrasena").value, $("recordar").checked);
     $("contrasena").value = "";
     err.hidden = true;
+    $("motivo-salida").hidden = true;
     entrar();
   } catch (e) {
     err.textContent = e.estado === 401 ? "Usuario o contraseña incorrectos."
