@@ -173,7 +173,7 @@ class Almacen(context: Context) : GuardaCuenta, GuardaGrupo, GuardaNovedades, Gu
     /** Versión más nueva que la instalada encontrada en la última revisión (null si está al día). */
     var actDisponible: String?
         get() = prefs.getString("actDisponible", null)
-        set(v) { prefs.edit().putString("actDisponible", v).apply() }
+        set(v) { val antes = actDisponible; prefs.edit().putString("actDisponible", v).apply(); if (antes != v) cambios.value++ }
     var actRevision: Long
         get() = prefs.getLong("actRevision", 0L)
         set(v) { prefs.edit().putLong("actRevision", v).apply() }
@@ -181,6 +181,14 @@ class Almacen(context: Context) : GuardaCuenta, GuardaGrupo, GuardaNovedades, Gu
     var actPendiente: String?
         get() = prefs.getString("actPendiente", null)
         set(v) { prefs.edit().putString("actPendiente", v).putLong("actPendienteDesde", if (v != null) System.currentTimeMillis() else 0L).commit() }
+
+    /**
+     * Versión cuya instalación Android dejó esperando que alguien la confirme en la pantalla de la Central, o null.
+     * La pantalla de la Central la muestra con un botón (ver [Actualizador.confirmar]).
+     */
+    var actEsperaConfirmacion: String?
+        get() = prefs.getString("actEsperaConfirmacion", null)
+        set(v) { prefs.edit().putString("actEsperaConfirmacion", v).commit(); cambios.value++ }
 
     /** Hay una instalación entregada a Android hace menos de 10 minutos (por ejemplo, retenida por Play Protect). */
     val instalacionEnCurso: Boolean

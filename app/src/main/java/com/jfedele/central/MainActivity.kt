@@ -47,6 +47,34 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { CentralTheme { CentralApp(Almacen(this)) } }
+        confirmarSiVieneDelAviso(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        confirmarSiVieneDelAviso(intent)
+    }
+
+    private var confirmarAlVerse = false
+
+    /**
+     * El aviso «Falta confirmar la actualización» abre la Central y de ahí la confirmación de Android. Se espera a que
+     * la ventana esté a la vista: abrirla desde onCreate todavía cuenta como segundo plano y Android la bloquea.
+     */
+    private fun confirmarSiVieneDelAviso(intent: Intent?) {
+        if (intent?.getBooleanExtra(Actualizador.EXTRA_CONFIRMAR, false) != true) return
+        intent.removeExtra(Actualizador.EXTRA_CONFIRMAR)
+        if (hasWindowFocus()) confirmarAhora() else confirmarAlVerse = true
+    }
+
+    private fun confirmarAhora() {
+        confirmarAlVerse = false
+        if (Almacen(this).actEsperaConfirmacion != null) Actualizador.confirmar(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && confirmarAlVerse) confirmarAhora()
     }
 }
 
@@ -75,7 +103,11 @@ fun CentralApp(almacen: Almacen) {
 
     // Lo que se cambia desde el panel web aparece acá sin reabrir la app.
     val cambios by Almacen.cambios.collectAsStateWithLifecycle()
+    var esperaConfirmacion by remember { mutableStateOf(almacen.actEsperaConfirmacion) }
+    var versionDisponible by remember { mutableStateOf(almacen.actDisponible) }
     LaunchedEffect(cambios) {
+        esperaConfirmacion = almacen.actEsperaConfirmacion
+        versionDisponible = almacen.actDisponible
         equipos = almacen.equipos
         claveAdmin = almacen.claveAdmin
         // El grupo también: un rol cambiado desde el panel o un administrador que volvió a usar su celular
@@ -92,6 +124,8 @@ fun CentralApp(almacen: Almacen) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             ips = Red.direcciones()
             releerGrupo()
+            esperaConfirmacion = almacen.actEsperaConfirmacion
+            versionDisponible = almacen.actDisponible
             sinRestriccion = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
         }
     }
@@ -139,6 +173,9 @@ fun CentralApp(almacen: Almacen) {
         onAdministrar = { mostrarPanel = true },
         avisoAdministracion = avisoAdministradores(sinUso),
         avisoGrupoIlegible = ilegible,
+        actualizacionAConfirmar = esperaConfirmacion,
+        actualizacionDisponible = versionDisponible,
+        onConfirmarActualizacion = { Actualizador.confirmar(ctx) },
         hayPersonas = fichas.isNotEmpty(),
         onElegirAdministra = { releerGrupo(); errorAdministra = null; eligiendo = true },
     )
@@ -206,6 +243,11 @@ fun CentralPantalla(
     /** Administradores sin dispositivos o sin uso (ver [avisoAdministradores]), o null. */
     avisoAdministracion: String? = null,
     avisoGrupoIlegible: Boolean = false,
+    /** Versión bajada que espera que alguien confirme la instalación acá (ver [Actualizador.esperarConfirmacion]), o null. */
+    actualizacionAConfirmar: String? = null,
+    /** Versión más nueva publicada que la Central ya vio, o null. Se puede instalar desde acá sin panel ni Umbral. */
+    actualizacionDisponible: String? = null,
+    onConfirmarActualizacion: () -> Unit = {},
     /** Si hay personas en la casa (si no, no hay a quién elegir). */
     hayPersonas: Boolean = false,
     onElegirAdministra: () -> Unit = {},
@@ -227,6 +269,17 @@ fun CentralPantalla(
                     "Permitir",
                     onAccion = onPermitirBateria,
                 )
+            }
+            (actualizacionAConfirmar ?: actualizacionDisponible)?.let { version ->
+                item {
+                    Aviso(
+                        Icons.Rounded.SystemUpdate,
+                        if (actualizacionAConfirmar != null) "Hay una actualización de la Central lista ($version): falta que la confirmes acá."
+                        else "Hay una versión nueva de la Central: $version.",
+                        "Instalar",
+                        onAccion = onConfirmarActualizacion,
+                    )
+                }
             }
             if (avisoGrupoIlegible) item {
                 Aviso(
