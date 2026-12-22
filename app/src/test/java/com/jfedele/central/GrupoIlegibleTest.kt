@@ -26,10 +26,17 @@ class GrupoIlegibleTest {
             assertEquals("grupo_ilegible", r.error)
             c.relojServidor.avanzar(61_000)
             // Con el grupo ilegible no hay cómo reconocer la clave del administrador: lo más seguro es que no entre
-            // nadie (tampoco él) y no perder datos. Antes esta prueba esperaba 200; ahora 401 hasta que se resuelva.
-            assertEquals(401, c.pedir("GET", "/api/v1/grupo", admin).codigo)
-            // Tampoco se entra con usuario, ni al panel.
-            assertEquals(401, c.deApp("/api/v1/entrar", JSONObject().put("usuario", "juan").put("contrasena", "una-clave-larga-1").put("dispositivo", "X")).codigo)
+            // nadie (tampoco él) y no perder datos. Se le dice el motivo (503), no «clave» (401): con 401 Umbral
+            // mostraba «la Central ya no reconoce este celular. Volvé a vincularlo» (QA-9), que es falso.
+            val conSuClave = c.pedir("GET", "/api/v1/grupo", admin)
+            assertEquals(503, conSuClave.codigo)
+            assertEquals("grupo_ilegible", conSuClave.error)
+            // Y no cuenta como intento fallido: un celular de la casa que insiste no queda bloqueado.
+            repeat(12) { assertEquals(503, c.pedir("GET", "/api/v1/grupo", admin).codigo) }
+            // Tampoco se entra con usuario, ni al panel; también con su motivo.
+            val entrar = c.deApp("/api/v1/entrar", JSONObject().put("usuario", "juan").put("contrasena", "una-clave-larga-1").put("dispositivo", "X"))
+            assertEquals(503, entrar.codigo)
+            assertEquals("grupo_ilegible", entrar.error)
             c.relojServidor.avanzar(61_000)
             assertEquals(503, c.pedir("POST", "/api/v1/sesion", cuerpo = JSONObject().put("usuario", "juan").put("contrasena", "una-clave-larga-1").toString()).codigo)
             // El original no se pisó y quedó una copia aparte.

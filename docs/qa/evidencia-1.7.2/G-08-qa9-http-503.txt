@@ -1,0 +1,1 @@
+{"error":"grupo_ilegible","detalle":"la Central no pudo leer las personas de la casa: no entra nadie hasta resolverlo (se guardó una copia)"} HTTP 503

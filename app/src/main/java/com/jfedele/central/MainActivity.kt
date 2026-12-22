@@ -64,12 +64,23 @@ fun CentralApp(almacen: Almacen) {
     var manual by remember { mutableStateOf<Equipo?>(null) }
     var mostrarPanel by remember { mutableStateOf(false) }
     var claveAdmin by remember { mutableStateOf(almacen.claveAdmin) }
+    // Quién administra (ver DialogoAdministra): el mismo grupo que usa la API.
+    val grupo = remember { Casa.grupo(ctx) }
+    var fichas by remember { mutableStateOf(grupo.fichas()) }
+    var sinUso by remember { mutableStateOf(grupo.administradoresSinUso()) }
+    var eligiendo by remember { mutableStateOf(false) }
+    var errorAdministra by remember { mutableStateOf<String?>(null) }
+    var ilegible by remember { mutableStateOf(!grupo.legible()) }
+    fun releerGrupo() { fichas = grupo.fichas(); sinUso = grupo.administradoresSinUso(); ilegible = !grupo.legible() }
 
     // Lo que se cambia desde el panel web aparece acá sin reabrir la app.
     val cambios by Almacen.cambios.collectAsStateWithLifecycle()
     LaunchedEffect(cambios) {
         equipos = almacen.equipos
         claveAdmin = almacen.claveAdmin
+        // El grupo también: un rol cambiado desde el panel o un administrador que volvió a usar su celular
+        // actualizan «Elegir quién administra» y el aviso de administradores sin uso sin salir de la pantalla.
+        releerGrupo()
     }
 
     fun guardar(lista: List<Equipo>) { equipos = lista; almacen.equipos = lista }
@@ -80,6 +91,7 @@ fun CentralApp(almacen: Almacen) {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             ips = Red.direcciones()
+            releerGrupo()
             sinRestriccion = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
         }
     }
@@ -125,7 +137,30 @@ fun CentralApp(almacen: Almacen) {
         onBorrar = { e -> guardar(equipos.filterNot { it.id == e.id }) },
         onEscanear = ::escanear,
         onAdministrar = { mostrarPanel = true },
+        avisoAdministracion = avisoAdministradores(sinUso),
+        avisoGrupoIlegible = ilegible,
+        hayPersonas = fichas.isNotEmpty(),
+        onElegirAdministra = { releerGrupo(); errorAdministra = null; eligiendo = true },
     )
+
+    if (eligiendo) {
+        DialogoAdministra(
+            fichas = fichas,
+            ahora = System.currentTimeMillis(),
+            error = errorAdministra,
+            onCambiar = { f, admin ->
+                grupo.cambiar(f.persona.id, admin = admin, origen = "Desde la pantalla de la Central.").fold(
+                    {
+                        errorAdministra = null
+                        aviso(if (admin) "${f.persona.nombre} ahora administra la casa" else "${f.persona.nombre} ya no administra la casa")
+                    },
+                    { e -> errorAdministra = if ((e as? FalloGrupo)?.codigo == Grupo.ULTIMO_ADMIN) "La casa necesita al menos un administrador: nombrá a otra persona antes." else "No se pudo: ${e.message}" },
+                )
+                releerGrupo()
+            },
+            onCerrar = { eligiendo = false },
+        )
+    }
 
     if (mostrarPanel) {
         val host = ips.firstOrNull { Red.esTailscale(it) } ?: ips.firstOrNull() ?: "127.0.0.1"
@@ -168,6 +203,12 @@ fun CentralPantalla(
     onBorrar: (Equipo) -> Unit = {},
     onEscanear: () -> Unit = {},
     onAdministrar: () -> Unit = {},
+    /** Administradores sin dispositivos o sin uso (ver [avisoAdministradores]), o null. */
+    avisoAdministracion: String? = null,
+    avisoGrupoIlegible: Boolean = false,
+    /** Si hay personas en la casa (si no, no hay a quién elegir). */
+    hayPersonas: Boolean = false,
+    onElegirAdministra: () -> Unit = {},
 ) {
     Scaffold(
         topBar = { LargeTopAppBar(title = { Text("Central", Modifier.semantics { heading() }) }) },
@@ -186,6 +227,17 @@ fun CentralPantalla(
                     "Permitir",
                     onAccion = onPermitirBateria,
                 )
+            }
+            if (avisoGrupoIlegible) item {
+                Aviso(
+                    Icons.Rounded.AdminPanelSettings,
+                    "La Central no pudo leer las personas de la casa: no entra nadie hasta resolverlo. Los datos no se borraron: se guardó una copia.",
+                    null,
+                    onAccion = {},
+                )
+            }
+            avisoAdministracion?.let { texto ->
+                item { Aviso(Icons.Rounded.AdminPanelSettings, texto, "Elegir", onAccion = onElegirAdministra) }
             }
             if (ips.none { Red.esTailscale(it) }) item {
                 Aviso(
@@ -224,6 +276,15 @@ fun CentralPantalla(
                     Icon(Icons.Rounded.Language, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Administrar desde otro equipo")
+                }
+            }
+            // Con el celular de la Central en la mano (como la clave de administración del QR) se puede elegir quién
+            // administra aunque nadie pueda hacerlo desde Umbral o el panel (por ejemplo, el rol quedó en un registro viejo).
+            if (hayPersonas) item {
+                OutlinedButton(onClick = onElegirAdministra, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Icon(Icons.Rounded.AdminPanelSettings, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Elegir quién administra")
                 }
             }
         }

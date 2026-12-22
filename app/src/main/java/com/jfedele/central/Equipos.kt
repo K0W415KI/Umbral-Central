@@ -112,7 +112,7 @@ class Almacen(context: Context) : GuardaCuenta, GuardaGrupo, GuardaNovedades, Gu
     /** Personas, dispositivos y códigos (desde la 1.7). */
     override var grupo: String?
         get() = prefs.getString("grupo", null)
-        set(v) { prefs.edit().putString("grupo", v).commit() }
+        set(v) { prefs.edit().putString("grupo", v).commit(); cambios.value++ }
 
     /** Copia del grupo cuando no se pudo leer (ver Grupo.ilegible): se guarda aparte para no perderlo. */
     override var grupoIlegible: String?
@@ -214,7 +214,7 @@ class Almacen(context: Context) : GuardaCuenta, GuardaGrupo, GuardaNovedades, Gu
             return dp.getSharedPreferences("central", Context.MODE_PRIVATE)
         }
 
-        /** Sube cada vez que cambian los equipos o las claves (desde la pantalla o desde el panel web). */
+        /** Sube cada vez que cambian los equipos, las claves o el grupo (desde la pantalla, el panel web o Umbral). */
         val cambios = kotlinx.coroutines.flow.MutableStateFlow(0)
 
         fun nuevaClave(): String {

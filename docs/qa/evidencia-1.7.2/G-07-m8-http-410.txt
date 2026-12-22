@@ -1,0 +1,2 @@
+{"error":"codigo_vencido","detalle":"la invitación venció: pedí una nueva"} HTTP 410
+{"error":"codigo_vencido","detalle":"la invitación venció: pedí una nueva"} HTTP 410

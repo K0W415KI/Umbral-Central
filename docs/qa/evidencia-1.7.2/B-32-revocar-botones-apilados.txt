@@ -1,0 +1,7 @@
+¿Revocar Google Android SDK built for x86_64 de Google Android SDK built for x86_64? [166,169][914,609]
+Vinculado 22/12 09:40 · último uso 22/12 09:42 [166,653][914,741]
+Google Android SDK built for x86_64 se queda sin dispositivos. Con su usuario puede volver a entrar; si ya no usa la casa, sacala. [199,796][881,1016]
+Google Android SDK built for x86_64 administra la casa: sin dispositivos sigue administrando y cuenta como administradora aunque nadie la use. Si es un registro viejo, sacala (si es la única que administra, nombrá a otra persona antes). [199,1104][881,1544]
+Revocar sólo el dispositivo [396,1682][881,1737]
+Sacar a Google Android SDK built for x86_64 de la casa [199,1797][881,1907]
+Cancelar [715,1968][881,2023]

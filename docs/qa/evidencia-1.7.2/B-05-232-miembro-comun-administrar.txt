@@ -1,0 +1,8 @@
+Administrar la Central [196,622][884,710]
+Entrá con el usuario y la contraseña que creaste para el panel de la Central. [66,732][1014,842]
+Usuario [110,963][275,1029]
+Contraseña [110,1161][365,1227]
+Recordar en este celular (30 días) [133,1283][848,1349]
+Entrar [485,1448][596,1503]
+[Volver] [44,138][110,204]
+Central [154,132][368,209]
