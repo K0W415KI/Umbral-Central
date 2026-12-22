@@ -1,0 +1,8 @@
+Invitación para Ana [66,150][673,238]
+Es de un solo uso y vence en 2 días. Mandásela por WhatsApp o, si está con vos, que escanee el QR con la cámara. [66,282][1014,447]
+[QR de la invitación] [238,524][843,1129]
+Link para compartir la Central en Tailscale [110,1272][970,1404]
+En la consola de Tailscale: Machines › la Central › Share › Copy invite link. Se recuerda para la próxima. [110,1459][970,1547]
+Compartir invitación [397,1635][771,1690]
+Copiar el mensaje [378,1822][703,1877]
+Listo [496,2004][585,2059]

@@ -1,0 +1,7 @@
+¿Sacar Google sdk_gphone64_x86_64 de Ana? [166,345][914,609]
+Usado hace 3 min [166,653][459,697]
+Ana se queda sin dispositivos. Con su usuario puede volver a entrar; si ya no usa la casa, sacala. [199,752][881,917]
+Ana administra la casa: sin dispositivos sigue administrando y cuenta como administradora aunque nadie la use. Si es un registro viejo, sacala (si es la única que administra, nombrá a otra persona antes). [199,1005][881,1390]
+Sacar sólo el dispositivo [442,1528][881,1583]
+Sacar a Ana de la casa [482,1660][881,1715]
+Cancelar [715,1792][881,1847]

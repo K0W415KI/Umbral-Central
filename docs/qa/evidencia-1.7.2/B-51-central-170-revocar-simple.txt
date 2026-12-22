@@ -1,0 +1,5 @@
+¿Revocar Google Android SDK built for x86_64 de Google Android SDK built for x86_64? [166,571][914,1011]
+Vinculado 22/12 09:40 · último uso 22/12 09:42 [166,1055][914,1143]
+Ese dispositivo deja de llegar a la Central. Con su usuario puede volver a sumarlo. [166,1165][914,1330]
+Revocar [728,1435][881,1490]
+Cancelar [715,1567][881,1622]

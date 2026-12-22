@@ -1,0 +1,3 @@
+Allow Umbral to send you notifications? [137,927][943,1065]
+Allow [137,1137][943,1291]
+Don’t allow [137,1303][943,1457]

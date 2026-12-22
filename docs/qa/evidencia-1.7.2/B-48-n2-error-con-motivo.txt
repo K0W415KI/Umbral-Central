@@ -1,0 +1,6 @@
+La Central no puede leer los datos de la casa. Revisala en su pantalla o en el panel. [88,1248][992,1380]
+[Actualizar] [970,138][1036,204]
+Casa [44,343][233,442]
+Equipos [104,2060][242,2104]
+Cámaras [465,2060][615,2104]
+Casa [864,2060][950,2104]

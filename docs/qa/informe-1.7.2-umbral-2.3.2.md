@@ -1,20 +1,23 @@
-**Veredicto (QA del 22/12/2026): APTO en emuladores para el issue #10, con pendientes.**
+**Veredicto (QA del 22/12/2026, dos rondas): APTO en emuladores. Falta sólo la prueba en la Central de la casa.**
 
-La migración 1.6.2 → 1.7.2 con el grupo del issue #10 se resolvió **sólo con la interfaz** por los dos caminos (pantalla de la Central y panel web), con los APK de release firmados con la clave fija. El QA encontró 4 defectos (1 medio y 3 menores): están corregidos, cada uno con su test, y verificados otra vez en el emulador. Las suites están en verde.
+- La migración 1.6.2 → 1.7.2 con el grupo del issue #10 se resolvió **sólo con la interfaz** por los dos caminos (pantalla de la Central y panel web), con los APK de release firmados con la clave fija.
+- También se probó la actualización **1.7.0 → 1.7.2**, que es la que va a hacer una Central ya publicada.
+- El QA encontró **9 cosas** (2 medias y 7 menores). **8 están corregidas**, cada una con su test y verificada otra vez en el emulador. La novena (QA-6) es una decisión de diseño que queda como está, explicada.
+- Se hizo el **QA manual de la 1.7.1 y la 2.3.1** que estaba pendiente desde el 16/12 (m4, m8, m9 y n2). m5 no se puede emular.
+- Las suites están en verde con el código final.
 
 Lo que este informe **no** cubre:
 - **La Central real de la casa.** La prueba la hace el dueño: los pasos están en la sección 6.
-- **El QA propio de la 1.7.1 y de Umbral 2.3.1** (m4, m5, m8, m9, n2), que seguía pendiente desde el 16/12. Esta rama ya trae ese código y sus tests pasan, pero acá sólo se probaron a mano los flujos del issue #10.
-- **Un invitado real por Tailscale** (la prueba 7 del informe de la 2.3, aceptada como excepción). En los emuladores Tailscale se simuló (sección 1).
+- **m5 (nombre MagicDNS en la invitación)** y **un invitado real por Tailscale** (la prueba 7 del informe de la 2.3, aceptada como excepción). En los emuladores Tailscale se simuló sin su DNS; m5 queda cubierto por `NombreTailscaleTest`.
 
 # Informe de QA: Umbral Central 1.7.2 y Umbral 2.3.2 (issue #10)
 
 ## 0. Qué se probó
 
-- **Código:** Central `fdbebbf` y Umbral `303e0a1`, rama `claude/epic-johnson-48o4zj` en los dos repos (PR K0W415KI/Umbral-Central#11 y K0W415KI/Umbral#12). Las dos ramas traen además la 1.7.1 y la 2.3.1 (`claude/invitacion-magicdns`, PR K0W415KI/Umbral-Central#8 y K0W415KI/Umbral#11).
+- **Código:** Central `b706ecf` y Umbral `a90aef4` (segunda ronda; la primera fue con `fdbebbf` y `303e0a1`), rama `claude/epic-johnson-48o4zj` en los dos repos (PR K0W415KI/Umbral-Central#11 y K0W415KI/Umbral#12). Las dos ramas traen además la 1.7.1 y la 2.3.1 (`claude/invitacion-magicdns`, PR K0W415KI/Umbral-Central#8 y K0W415KI/Umbral#11).
 - **APK:** release con R8 y la clave fija (`assembleRelease`): Central 1.7.2 (versionCode 16) y Umbral 2.3.2 (16). Los de partida se bajaron de Releases: Central `v1.6.2` y Umbral `v2.2.2`. Los cuatro tienen el mismo certificado, así que `install -r` conserva los datos.
 - **Emuladores** (imágenes Google APIs x86_64):
-  - **C:** `UmbralC_API34`, Android 14: la Central.
+  - **C:** `UmbralC_API34`, Android 14: la Central. En la segunda ronda también hizo de celular invitado (prefijo `G` en la evidencia).
   - **B:** `UmbralB_API29`, Android 10: el celular del dueño.
   - Un tercer miembro («TCL T610K») se dio de alta con un pedido HTTP, sin celular: sirve para comprobar que a los demás no se los toca.
 - **Panel web:** en un navegador de la PC, en `http://127.0.0.1:47812`.
@@ -48,17 +51,38 @@ Lo que este informe **no** cubre:
 | 11. Un miembro común no ve nada de esto | ✅ Casa no ofrece invitar ni administrar; el ícono de la Central pide usuario y contraseña | `B-04`, `B-05` |
 | Aviso de administradores sin uso hace más de 7 días | ✅ Adelantando 8 días el reloj de C. ❌ **No se actualizaba con la pantalla abierta (QA-2)**: corregido y verificado | `C-10`, `C-11`, `C-20`, `C-21` |
 
-No se probó en el emulador:
-- el paso 10 con una persona **con usuario** o **administradora** desde la ficha de Casa (esa confirmación se vio en «Administrar la Central», paso 8.5, y la cubre `UltimoDispositivoTest`);
-- Umbral 2.3.2 contra una Central 1.7.0 o 1.7.1 (la confirmación simple; la cubre `UltimoDispositivoTest.laCentralNuevaDiceDeQuienEsYSiEsElUnico`).
+### 0.1 bis Segunda ronda (con los arreglos, APK finales)
+
+| Prueba | Resultado | Evidencia |
+|---|---|---|
+| Camino 1 completo otra vez, con el código final | ✅ Nombrar desde la pantalla de la Central; al nombrado le llega «… ahora administra la casa · Desde la pantalla de la Central.» | `C-30`, `B-43` |
+| «Celulares vinculados» marca **este celular** (QA-7) | ✅ | `B-40` |
+| Revocar el propio celular: lo avisa (QA-7). Cancelar | ✅ | `B-41` |
+| Revocar el dispositivo del registro viejo (sin usuario: sale de la casa) | ✅ Queda anotado «… ya no es parte de la casa (administraba) · Desde Umbral, por …» (QA-5) y le llega al administrador | `B-42`, `B-43` |
+| Paso 10 con una persona **con usuario** (invitada de verdad, «Ana») | ✅ «se queda sin dispositivos. Con su usuario puede volver a entrar»; tres botones apilados | `B-45`, `B-46` |
+| Paso 10 con una persona **administradora** | ✅ Suma la advertencia de que sigue administrando | `B-47` |
+| **m9** (2.3.1): enlace de invitación a una dirección ajena | ✅ No se abre: «Ese enlace de invitación no es de una Central de casa: no se abrió.» | `G-01` |
+| Invitación real: crear en B, abrir en el invitado, unirse | ✅ | `B-44`, `G-02`, `G-03` |
+| **m4** (1.7.1): `invitacion_usada` sólo para administradores | ✅ Al dueño le llega «Ana se unió a la casa»; la novedad es `soloAdmin` | `B-45` (texto), novedades |
+| Nombrar administradora desde la ficha de Umbral | ✅ En el celular de Ana aparece «administra»; novedad «Desde Umbral, por …» | `G-04` |
+| Salir de la casa por cuenta propia | ✅ Al administrador le llega «Ana ya no es parte de la casa (administraba) · Salió por su cuenta, desde Umbral.» | `G-05` |
+| **m8** (1.7.1): invitación vencida (24 horas, reloj adelantado 25) | ✅ En Umbral: «La invitación venció. Pedile una nueva a quien te invitó.» Por HTTP, 410 `codigo_vencido` las dos veces | `G-06`, `G-07` |
+| **n2** (2.3.1): error de la Central con su motivo (grupo ilegible) | ❌ **A un celular de la casa le llegaba 401 y Umbral decía «ya no reconoce este celular» (QA-9)**: corregido y verificado. Ahora 503 con motivo, aviso en la pantalla de la Central y en Umbral «La Central no puede leer los datos de la casa…» | `C-32`, `G-08`, `B-48` |
+| Umbral 2.3.2 con la **Central 1.7.0** publicada | ✅ Confirmación simple, sin avisos de más; «este celular» se marca igual | `B-50`, `B-51` |
+| **Actualizar 1.7.0 → 1.7.2** con `install -r` | ✅ Conserva la casa, el servicio vuelve solo sin abrir la app, aparece «Elegir quién administra» con los datos correctos | `C-40`, `C-41` |
+
+No se probó a mano:
+- **m5** (nombre MagicDNS): necesita el DNS de Tailscale (100.100.100.100), que no existe en los emuladores.
+- El aviso en el celular de la persona nombrada cuando ese celular es Android 13 o más y todavía no dio el permiso de notificaciones (en el invitado de la prueba no estaba dado; el aviso sí se vio en B, Android 10).
 
 ### 0.2 Suites
 
-| Repo | Antes del QA (con la fusión) | Después de los arreglos |
-|---|---|---|
-| Central `testDebugUnitTest` | 165 pruebas, 0 fallas, 1 omitida (el arnés) | **167 pruebas, 0 fallas, 1 omitida** |
-| Umbral `:app:testDebugUnitTest` | 133 pruebas, 0 fallas, 6 omitidas (el E2E sin la Central viva) | **137 pruebas, 0 fallas, 6 omitidas** |
-| Umbral `:camaras` | 15 pruebas, 0 fallas | 15 pruebas, 0 fallas |
+| Repo | Antes del QA (con la fusión) | Primera ronda | Código final |
+|---|---|---|---|
+| Central `testDebugUnitTest` (1.7.2) | 165, 0 fallas, 1 omitida (el arnés) | 167, 0 fallas | **168 pruebas, 0 fallas, 1 omitida** |
+| Central, rama de la 1.7.1 con `main` (PR #8) | — | — | **149 pruebas, 0 fallas, 1 omitida** |
+| Umbral `:app:testDebugUnitTest` | 133, 0 fallas, 6 omitidas (el E2E sin la Central viva) | 137, 0 fallas | **139 pruebas, 0 fallas, 6 omitidas** |
+| Umbral `:camaras` | 15, 0 fallas | 15, 0 fallas | 15, 0 fallas |
 
 `assembleRelease` compila en los dos repos. De `screenshots/` sólo se commitearon en Umbral las capturas 18 y 19, que cambiaron por el arreglo de QA-4; las demás diferencias eran del render de esta PC.
 
@@ -88,10 +112,11 @@ Diferencias con el caso real que conviene tener presentes:
 | QA-2 | Menor | Central, pantalla | **Corregido.** El aviso de administradores sin uso y «Elegir quién administra» no se actualizaban con la pantalla abierta. | Central `fdbebbf` | `AdministradorFantasmaTest.guardarElGrupoAvisaALaPantallaDeLaCentral` |
 | QA-3 | Menor | Umbral, avisos | **Corregido.** A quien nombran administrador no le llegaba el aviso, y `rol_cambiado` iba al canal de Equipos. | Umbral `303e0a1` | `RolCambiadoTest` (3) |
 | QA-4 | Menor | Umbral, diálogos | **Corregido.** Con un nombre largo, «Cancelar» quedaba encimado con «Sacar a … de la casa». | Umbral `303e0a1` | `UltimoDispositivoTest.conUnNombreLargoLosBotonesNoSeEnciman` (falla sin el arreglo) |
-| QA-5 | Menor | Central | En el backlog. Sacar a una persona o revocar un dispositivo no deja rastro en las novedades. | — | — |
-| QA-6 | Menor | Central | En el backlog. La cuenta de la 1.6 la hereda el registro fantasma. | — | — |
-| QA-7 | Menor | Umbral | En el backlog. «Celulares vinculados» no marca cuál es «este celular». | — | — |
-| QA-8 | Menor | Umbral | En el backlog. Sacar a la persona dueña de la sesión de «Administrar la Central» no avisa antes. | — | — |
+| QA-5 | Menor | Central | **Corregido.** Sacar a una persona o revocar un dispositivo no dejaba rastro en las novedades. | Central `50031e0` | `AdministradorFantasmaTest.sacarAAlguienYRevocarUnDispositivoQuedanEnLasNovedades` |
+| QA-6 | Menor | Central | **Queda como está** (decisión de diseño, explicada abajo). La cuenta de la 1.6 la hereda el administrador más antiguo. | — | `PuntaAPuntaTest.laCuentaUnicaPasaAlAdministradorMasAntiguo` (ya existía) |
+| QA-7 | Menor | Umbral | **Corregido.** «Celulares vinculados» no marcaba cuál es «este celular». | Umbral `70f5716` | `UltimoDispositivoTest.marcaEsteCelularYLaPersonaDeLaSesion`, `avisaAntesDeRevocarEsteCelular` |
+| QA-8 | Menor | Umbral | **Corregido.** Sacar a la persona dueña de la sesión de «Administrar la Central» no avisaba antes. | Umbral `70f5716`, `a90aef4` | `UltimoDispositivoTest.marcaEsteCelularYLaPersonaDeLaSesion` |
+| QA-9 | **Medio** | Central | **Corregido.** Con el grupo ilegible, a un celular de la casa se le contestaba 401 y Umbral pedía volver a vincularlo. | Central `b706ecf` | `GrupoIlegibleTest.grupoIlegibleNoDejaLaCasaAbierta` |
 | G-1 | Guion | PR #11 | Corregido en este informe: la red por 127.0.0.1 no reproduce el caso (sección 1). | — | — |
 
 No hubo bloqueantes ni mayores.
@@ -126,12 +151,25 @@ No hubo bloqueantes ni mayores.
 
 **Arreglo:** los tres botones van en una sola columna, en las dos confirmaciones (la de Administrar la Central y la de la ficha de Casa). De paso, la lista de «Celulares vinculados» muestra cuándo se vinculó cada uno (antes sólo el último uso, y los dos registros del mismo modelo se distinguían peor) y su texto ya no dice que las apps se vinculan solas. Verificado (`B-31`, `B-32`).
 
-### QA-5 a QA-8. Menores, al backlog
+### QA-5. Menor: sacar gente o revocar dispositivos no dejaba rastro
 
-- **QA-5 (Central).** Los cambios de rol quedan en las novedades con su origen, pero sacar a una persona o revocar un dispositivo no anota nada. Para una casa, saber quién sacó a un administrador importa tanto como saber quién lo nombró.
-- **QA-6 (Central).** Al entrar con la cuenta única de la 1.6, la hereda el administrador más antiguo sin usuario: en este caso, el fantasma. No rompe nada (al sacarlo, el dueño crea su usuario), pero con más de un administrador sin usuario convendría preguntar.
-- **QA-7 (Umbral).** «Celulares vinculados» no marca cuál es el celular que se tiene en la mano. Con dos registros iguales, revocar el equivocado deja afuera al propio celular.
-- **QA-8 (Umbral).** Si en «Administrar la Central» se entró con una cuenta y se saca a la persona dueña de esa cuenta, después aparece «La sesión venció o la contraseña cambió», sin aviso previo. El panel sí avisa («Sos vos: este panel se cierra»). Si se entra con la clave del propio celular (lo normal cuando ya se administra), no pasa.
+Los cambios de rol quedaban en las novedades con su origen, pero sacar a una persona o revocarle un dispositivo no anotaba nada. **Arreglo:** `persona_sacada` y `dispositivo_revocado`, sólo para quienes administran, con el origen (panel, código de la Central, Umbral y quién, o «Salió por su cuenta»). Sacar un dispositivo propio no se anota. Umbral los muestra en el canal de Casa. Verificado en el emulador (`B-43`, `G-05`).
+
+### QA-6. Menor: quién hereda la cuenta de la 1.6 (queda como está)
+
+Al entrar con la cuenta única de la 1.6, la hereda el administrador más antiguo sin usuario: en el caso del issue, el registro fantasma. Se probó cambiar la regla a «el de uso más reciente» y **se descartó**: en una casa normal con dos administradores, la cuenta del panel pasaría a quien usó el celular último y no a quien armó la casa (lo marcó un test existente). La regla actual es la documentada y la correcta por defecto. En el caso del issue no rompe nada: se nombra al registro bueno con «Elegir quién administra», se saca al viejo y el dueño crea su usuario en Umbral. Si se quiere ir más lejos, el panel podría preguntar a quién pasa la cuenta cuando hay más de un administrador sin usuario; es una decisión del dueño del producto.
+
+### QA-7 y QA-8. Menores: revocarse a uno mismo sin darse cuenta
+
+Con dos registros del mismo modelo, «Celulares vinculados» no decía cuál es el celular que se tiene en la mano, y sacar a la persona con la que se había entrado a administrar terminaba en «La sesión venció o la contraseña cambió». **Arreglo:** la lista marca «Este celular»; la confirmación avisa «Es este celular: al revocarlo, Umbral deja de entrar a la casa desde acá» o, si es otra persona pero es la de la sesión, que la pantalla se va a cerrar. Funciona también con una Central 1.7.0 (`B-50`). Verificado (`B-40`, `B-41`).
+
+### QA-9. Medio: con el grupo ilegible, Umbral pedía volver a vincular el celular
+
+**Pasos:** dejar ilegible el grupo guardado en la Central (el caso M4 del informe de la 2.3) y abrir Casa en un celular de la casa.
+
+**Qué pasaba:** la Central no reconoce a nadie (bien) pero a la clave de un celular le contestaba 401 `clave`, igual que a una revocada. Umbral mostraba «La Central ya no reconoce este celular. Volvé a vincularlo», que es falso y empuja a hacer algo que no sirve. Además cada pedido contaba como intento fallido y podía bloquear la IP del celular. El 503 con su motivo sólo salía en el panel y en `/vincular`, y la pantalla de la Central no decía nada. Es justo lo que n2 (2.3.1) quería evitar del lado de Umbral: Umbral ya mostraba bien un 5xx, pero la Central no se lo mandaba.
+
+**Arreglo:** a una credencial que no se reconoce por ese motivo se le contesta 503 `grupo_ilegible`, sin contarlo como intento; lo mismo al entrar con usuario, unirse y recuperar. La pantalla de la Central lo avisa. Verificado: Central (`C-32`), HTTP (`G-08`) y Umbral, que ahora dice «La Central no puede leer los datos de la casa. Revisala en su pantalla o en el panel.» (`B-48`). Cómo salir de ese estado sigue en el backlog (M4).
 
 ## 3. Observaciones
 
@@ -158,9 +196,9 @@ Como avisaba el PR, no marca el caso real enseguida. Lo que lo hace visible es v
 ## 5. Lo que queda antes de publicar
 
 1. **Prueba en la Central de casa** (sección 6).
-2. **Orden de fusión.** El PR #8 (1.7.1) va antes y hoy tiene conflictos con `main`. Esta rama ya los resolvió (BACKLOG, README y `build.gradle.kts`), así que al fusionar el #8 la resolución es la misma. En Umbral, el PR #11 (2.3.1) va antes que el #12.
-3. **Orden de publicación**, como en la 2.3: primero la Central, ver que la de la casa se actualice bien, y después Umbral. Umbral 2.3.2 anda con una Central anterior (no avisa de más ni ofrece sacar a nadie).
-4. **Decidir** si la 1.7.1/2.3.1 se publican aparte o si salen directamente la 1.7.2 y la 2.3.2, que ya las incluyen. En cualquier caso sigue sin hacerse el QA manual de m4, m5, m8, m9 y n2.
+2. **Orden de fusión.** En la Central: el PR #8 (1.7.1, ya sin conflictos con `main`) y después el #11. En Umbral: el #11 (2.3.1) y después el #12. Las ramas de la 1.7.2 y la 2.3.2 ya traen todo lo anterior.
+3. **Qué publicar.** La 1.7.2 y la 2.3.2 incluyen la 1.7.1 y la 2.3.1: conviene publicar directamente esas dos y saltear las intermedias.
+4. **Orden de publicación**, como en la 2.3: primero la Central, ver que la de la casa se actualice bien, y después Umbral. Umbral 2.3.2 anda con una Central 1.7.0 (probado: no avisa de más ni ofrece sacar a nadie).
 
 ## 6. Prueba en la Central de casa (la hace el dueño)
 
@@ -213,10 +251,13 @@ Nada de esto borra datos. Los pasos 4 y 5 cambian algo y se deshacen en el mismo
 - **Panel › Personas:** quién forma parte de la casa, con su rol, sus permisos y sus dispositivos. Desde ahí se nombra o se quita un administrador y se saca gente, siempre confirmando con la ficha de la persona.
 - Revocar el último dispositivo de alguien lo avisa y ofrece sacarlo de la casa.
 - Aviso cuando hay administradores sin dispositivos o sin uso hace más de 7 días.
+- Sacar a una persona o revocar un dispositivo queda anotado para quienes administran.
+- Si la Central no puede leer los datos de la casa, lo dice en su pantalla y a cada celular, en vez de pedir que se vuelva a vincular.
 - Incluye la 1.7.1: nombre MagicDNS en las invitaciones, avisos de invitaciones usadas e invitaciones vencidas.
 
 **Umbral 2.3.2**
 - Sacar o revocar el último dispositivo de una persona avisa que se queda sin dispositivos y ofrece sacarla de la casa.
-- Te avisa cuando te nombran administrador.
+- Te avisa cuando te nombran administrador, y cuando sacan a alguien o le revocan un dispositivo (si administrás).
+- «Celulares vinculados» marca cuál es este celular y avisa antes de revocarlo.
 - Incluye la 2.3.1: invitaciones sólo a direcciones de casa o de Tailscale, nombre MagicDNS y errores de la Central con su motivo.
 - **Actualizá primero la Central.**

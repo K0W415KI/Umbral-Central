@@ -1,0 +1,6 @@
+¿Sacar Google sdk_gphone64_x86_64 de Ana? [166,582][914,846]
+Usado hace 2 min [166,890][459,934]
+Ana se queda sin dispositivos. Con su usuario puede volver a entrar; si ya no usa la casa, sacala. [199,989][881,1154]
+Sacar sólo el dispositivo [442,1292][881,1347]
+Sacar a Ana de la casa [482,1424][881,1479]
+Cancelar [715,1556][881,1611]

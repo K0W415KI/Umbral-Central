@@ -1,0 +1,4 @@
+¿Salir de la casa? [166,865][703,953]
+Este celular deja de poder encender equipos, ver las cámaras y ver a los demás. Para volver vas a necesitar una invitación nueva. [166,997][914,1217]
+Cancelar [531,1322][699,1377]
+Salir [794,1322][875,1377]
