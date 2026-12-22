@@ -427,6 +427,8 @@ class Grupo(
     /**
      * La cuenta única del panel (anterior a la 1.7) pasa a la persona administradora más antigua que todavía no tiene
      * usuario, con el mismo usuario y la misma contraseña. Null si no hay a quién pasarla o el usuario ya está tomado.
+     * (No se elige por último uso: en una casa con varios administradores la cuenta es de quien la armó, no de quien
+     * usó el celular último. Si la más antigua es un registro viejo, se resuelve con «Elegir quién administra».)
      */
     @Synchronized
     fun adoptarCuentaPanel(usuario: String, hash: String): Persona? {
@@ -574,7 +576,7 @@ class Grupo(
      * si quedan otras personas. Lo usa un administrador y también cada persona para irse.
      */
     @Synchronized
-    fun sacar(id: String): Result<Unit> = runCatching {
+    fun sacar(id: String, origen: String? = null): Result<Unit> = runCatching {
         val e = leer()
         val p = e.personas.firstOrNull { it.id == id } ?: throw FalloGrupo(DESCONOCIDO, "no está en la casa")
         if (p.admin && e.personas.size > 1 && e.personas.count { it.admin } == 1) throw FalloGrupo(ULTIMO_ADMIN, DETALLE_ULTIMO_ADMIN)
@@ -583,6 +585,12 @@ class Grupo(
             dispositivos = e.dispositivos.filterNot { it.persona == id },
             codigos = e.codigos.filterNot { it.tipo == Codigo.RECUPERACION && it.persona == id },
         ))
+        // Queda anotado para quienes administran, con su origen, igual que un cambio de rol (QA-5).
+        novedades?.anotar(
+            "persona_sacada",
+            "${p.nombre} ya no es parte de la casa" + if (p.admin) " (administraba)" else "",
+            origen.orEmpty(), soloAdmin = true,
+        )
     }
 
     /**
@@ -592,17 +600,25 @@ class Grupo(
      * para que quien revoca decida si también la saca.
      */
     @Synchronized
-    fun sacarDispositivo(id: String, dePersona: String? = null): Result<Revocado> = runCatching {
+    fun sacarDispositivo(id: String, dePersona: String? = null, origen: String? = null): Result<Revocado> = runCatching {
         val e = leer()
         val d = e.dispositivos.firstOrNull { it.id == id && (dePersona == null || it.persona == dePersona) }
             ?: throw FalloGrupo(DESCONOCIDO, "dispositivo desconocido")
         val p = e.personas.firstOrNull { it.id == d.persona }
         val ultimo = e.dispositivos.count { it.persona == d.persona } == 1
         if (p != null && p.usuario == null && ultimo) {
-            sacar(p.id).getOrThrow()
+            sacar(p.id, origen).getOrThrow()
             Revocado(p, sinDispositivos = true, personaSacada = true)
         } else {
             guardar(e.copy(dispositivos = e.dispositivos.filterNot { it.id == id }))
+            // Lo propio (sacar un dispositivo mío) no se anota: [origen] viene sólo cuando lo revoca quien administra.
+            if (origen != null) {
+                novedades?.anotar(
+                    "dispositivo_revocado",
+                    "Se revocó un dispositivo de ${p?.nombre ?: "alguien"}" + if (ultimo) ": quedó sin dispositivos" else "",
+                    listOf(d.modelo, origen).filter { it.isNotBlank() }.joinToString(" · "), soloAdmin = true,
+                )
+            }
             Revocado(p, sinDispositivos = ultimo, personaSacada = false)
         }
     }

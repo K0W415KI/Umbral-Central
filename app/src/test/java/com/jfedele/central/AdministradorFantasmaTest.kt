@@ -323,4 +323,42 @@ class AdministradorFantasmaTest {
         assertNotNull(g.validar(alta.clave))
         assertTrue(Almacen.cambios.value > despues)
     }
+
+    /**
+     * QA-5. Sacar a una persona o revocarle un dispositivo queda anotado para quienes administran, con su origen, igual
+     * que un cambio de rol. Lo propio (sacar un dispositivo mío) no se anota.
+     */
+    @Test fun sacarAAlguienYRevocarUnDispositivoQuedanEnLasNovedades() {
+        casaDeLa16()
+        grupo.adoptarCuentaPanel("juan", Contrasenas.hash("clave-del-panel-1", 1_000))
+        grupo.cambiar("nuevo", admin = true)
+        val delViejo = grupo.dispositivos().first { it.persona == "viejo" }
+        // Desde el panel: revocar el único dispositivo del registro viejo (tiene usuario: queda sin dispositivos).
+        assertEquals(200, pedir("/api/v1/admin/dispositivos/${delViejo.id}", "DELETE").codigo)
+        val revocado = novedades.lista().last()
+        assertEquals("dispositivo_revocado", revocado.tipo)
+        assertTrue(revocado.titulo, revocado.titulo.contains("quedó sin dispositivos"))
+        assertTrue(revocado.texto, revocado.texto.contains(modelo) && revocado.texto.contains("Desde el panel web."))
+        assertTrue(revocado.soloAdmin)
+        // Desde Umbral, por el administrador nuevo: sacar al registro viejo.
+        assertEquals(200, comoCelular(claveNueva, "/api/v1/grupo/viejo", "DELETE").codigo)
+        val sacada = novedades.lista().last()
+        assertEquals("persona_sacada", sacada.tipo)
+        assertTrue(sacada.titulo, sacada.titulo.contains("ya no es parte de la casa") && sacada.titulo.contains("administraba"))
+        assertTrue(sacada.texto, sacada.texto.startsWith("Desde Umbral, por "))
+        // Un miembro común no las ve; quien administra, sí.
+        assertTrue(novedades.desde(0, grupo.persona("tcl")).none { it.tipo == "persona_sacada" || it.tipo == "dispositivo_revocado" })
+        assertEquals(2, novedades.desde(0, grupo.persona("nuevo")).count { it.tipo == "persona_sacada" || it.tipo == "dispositivo_revocado" })
+        // Revocar el único dispositivo de alguien sin usuario lo saca: una sola novedad, la de la persona.
+        val antes = novedades.lista().size
+        val delTcl = grupo.dispositivos().first { it.persona == "tcl" }
+        assertEquals(200, pedir("/api/v1/admin/dispositivos/${delTcl.id}", "DELETE").codigo)
+        assertEquals(listOf("persona_sacada"), novedades.lista().drop(antes).map { it.tipo })
+        // Lo propio no se anota.
+        grupo.crearUsuario("nuevo", "duenio", "una-clave-larga-1").getOrThrow()
+        val tablet = grupo.entrar("duenio", "una-clave-larga-1", "tablet", "wol").getOrThrow()
+        val cuantas = novedades.lista().count { it.tipo == "dispositivo_revocado" }
+        assertEquals(200, comoCelular(tablet.clave, "/api/v1/grupo/yo/dispositivos/${tablet.dispositivo.id}", "DELETE").codigo)
+        assertEquals(cuantas, novedades.lista().count { it.tipo == "dispositivo_revocado" })
+    }
 }

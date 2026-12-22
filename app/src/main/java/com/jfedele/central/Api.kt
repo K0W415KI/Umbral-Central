@@ -194,7 +194,7 @@ class Api(
                     val permisos = if (o.has("permisos")) Permisos.desde(o.optJSONObject("permisos") ?: return invalido("«permisos» no es un objeto")) else null
                     g.cambiar(seg[0], nombre, admin, permisos, origen(p)).fold({ Respuesta(200, publica(it, p, g.dispositivos())) }, ::fallo)
                 }
-                "DELETE" -> g.sacar(seg[0]).fold({ Respuesta(200, JSONObject().put("revocado", true)) }, ::fallo)
+                "DELETE" -> g.sacar(seg[0], origen(p)).fold({ Respuesta(200, JSONObject().put("revocado", true)) }, ::fallo)
                 else -> Respuesta.error(405, "metodo")
             }
             seg.size == 2 && seg[1] == "recuperacion" ->
@@ -205,7 +205,7 @@ class Api(
                 )
             seg.size == 3 && seg[1] == "dispositivos" ->
                 if (p.metodo != "DELETE") Respuesta.error(405, "metodo")
-                else g.sacarDispositivo(seg[2], dePersona = seg[0]).fold(::revocado, ::fallo)
+                else g.sacarDispositivo(seg[2], dePersona = seg[0], origen = origen(p)).fold(::revocado, ::fallo)
             else -> Respuesta.error(404, "no_existe")
         }
     }
@@ -220,7 +220,7 @@ class Api(
                     if (!o.has("nombre")) return invalido("falta «nombre»")
                     g.cambiar(yo.id, nombre = o.optString("nombre")).fold({ Respuesta(200, publica(it, p, g.dispositivos())) }, ::fallo)
                 }
-                "DELETE" -> g.sacar(yo.id).fold({ Respuesta(200, JSONObject().put("revocado", true)) }, ::fallo)
+                "DELETE" -> g.sacar(yo.id, "Salió por su cuenta, desde Umbral.").fold({ Respuesta(200, JSONObject().put("revocado", true)) }, ::fallo)
                 else -> Respuesta.error(405, "metodo")
             }
             seg == listOf("usuario") -> {
@@ -354,7 +354,7 @@ class Api(
             .put("sinDispositivos", r.sinDispositivos).put("personaSacada", r.personaSacada),
     )
 
-    /** Desde dónde se cambió el rol de alguien, para la novedad. */
+    /** Desde dónde se cambió el rol de alguien, se lo sacó o se revocó un dispositivo, para la novedad. */
     private fun origen(p: Peticion): String = when (p.rol) {
         Rol.PANEL -> "Desde el panel web."
         Rol.ADMIN -> "Con el código de administración de la Central."
@@ -448,7 +448,7 @@ class Api(
         }
         seg.size == 2 && seg[0] == "dispositivos" ->
             if (p.metodo != "DELETE") Respuesta.error(405, "metodo")
-            else datos.grupo.sacarDispositivo(seg[1]).fold(::revocado, ::fallo)
+            else datos.grupo.sacarDispositivo(seg[1], origen = origen(p)).fold(::revocado, ::fallo)
         seg == listOf("sesion") ->
             if (p.metodo != "DELETE") Respuesta.error(405, "metodo")
             else {
